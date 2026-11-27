@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./.aocbench.schema.json
+version: 1
+author: XenoPhoenix
+language: Rust
+image: rustlang/rust:nightly-alpine
+code: /code
+workdir: /code
+cmd: "./target/release/day%zeroday% %input%"
+runonce: "apk add musl-dev && cargo build --locked --release --bin day%zeroday%"
+persistence:
+  - /usr/local/cargo/registry
+  - /var/cache/apk
+environment: [ ]
+daypath: "src/bin/day%zeroday%.rs"
+inputfile: "data/inputs/day%zeroday%.txt"
+answerfile: "data/answers/day%zeroday%.txt"
+common:
+  - Cargo.lock
+  - Cargo.toml
+  - .cargo/config.toml
+  - rust-toolchain.toml
+  - build.rs
+  - src/aoc

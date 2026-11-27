@@ -1,0 +1,27 @@
+pub use crate::input::Input;
+pub use itertools::Itertools;
+use rustc_hash::FxBuildHasher;
+pub use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+
+pub trait HashCollectionExt: Sized {
+    #[inline]
+    fn new() -> Self {
+        Self::with_capacity(0)
+    }
+
+    fn with_capacity(capacity: usize) -> Self;
+}
+
+impl<K, V> HashCollectionExt for HashMap<K, V> {
+    #[inline]
+    fn with_capacity(capacity: usize) -> Self {
+        Self::with_capacity_and_hasher(capacity, FxBuildHasher)
+    }
+}
+
+impl<T> HashCollectionExt for HashSet<T> {
+    #[inline]
+    fn with_capacity(capacity: usize) -> Self {
+        Self::with_capacity_and_hasher(capacity, FxBuildHasher)
+    }
+}

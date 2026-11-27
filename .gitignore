@@ -1,0 +1,6 @@
+# Rust
+debug/
+target/
+*.pdb
+**/*.rs.bk
+**/mutants.out*/

@@ -1,0 +1,23 @@
+target-applies-to-host = false
+
+[target.'cfg(all())']
+rustflags = [
+    "-C", "target-cpu=native",
+    "-C", "llvm-args=-align-all-functions=6",
+    "-Zcrate-attr=cfg_attr(not(test),no_main)",
+]
+
+[target.'cfg(target_env = "musl")']
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "target-feature=+crt-static",
+    "-C", "link-arg=-Wl,-z,noseparate-code",
+    "-C", "link-arg=-Wl,-z,norelro",
+]
+rustdocflags = [
+    "-C", "relocation-model=static",
+    "-C", "target-feature=+crt-static",
+]
+
+[unstable]
+target-applies-to-host = true

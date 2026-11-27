@@ -1,0 +1,17 @@
+#![feature(portable_simd, sync_unsafe_cell)]
+
+mod check;
+mod input;
+mod memory;
+pub mod prelude;
+mod runtime;
+
+pub use aoc_macros::main;
+pub use input::{Input, Lines, Sections};
+pub use memory::BumpAllocator;
+
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::check::{check_actual, with_room};
+    pub use crate::runtime::run;
+}
