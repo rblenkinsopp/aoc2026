@@ -79,6 +79,19 @@ impl<'a> Input<'a> {
     }
 
     #[inline]
+    pub fn fixed_width_lines(self, width: usize) -> FixedWidthLines<'a> {
+        assert!(
+            (self.len() + 1) % (width + 1) <= 1,
+            "Lines are not all that width"
+        );
+        FixedWidthLines {
+            input: self,
+            width,
+            start: 0,
+        }
+    }
+
+    #[inline]
     pub fn sections(self) -> Sections<'a> {
         Sections { rest: Some(self) }
     }
@@ -201,6 +214,49 @@ impl<'a> Iterator for Lines<'a> {
             self.block = self.rest;
             self.rest += BLOCK;
         }
+    }
+}
+
+#[derive(Clone)]
+pub struct FixedWidthLines<'a> {
+    input: Input<'a>,
+    width: usize,
+    start: usize,
+}
+
+impl<'a> FixedWidthLines<'a> {
+    #[inline]
+    pub fn width(&self) -> usize {
+        self.width
+    }
+
+    #[inline]
+    pub fn split_chunks<const N: usize>(self) -> (&'a [[u8; N]], Self) {
+        let remaining = self.input.slice(self.start..);
+        let (chunks, leftover) = remaining.bytes.as_chunks::<N>();
+        let lines = FixedWidthLines {
+            input: remaining.slice(remaining.len() - leftover.len()..),
+            width: self.width,
+            start: 0,
+        };
+        (chunks, lines)
+    }
+}
+
+impl<'a> Iterator for FixedWidthLines<'a> {
+    type Item = Input<'a>;
+
+    #[inline(always)]
+    fn next(&mut self) -> Option<Input<'a>> {
+        let end = self.start + self.width;
+        if end > self.input.len() {
+            return None;
+        }
+        let line = self.input.slice(self.start..end);
+        debug_assert!(!line.bytes.contains(&b'\n'));
+        debug_assert!(self.input.bytes.get(end).is_none_or(|&byte| byte == b'\n'));
+        self.start = end + 1;
+        Some(line)
     }
 }
 

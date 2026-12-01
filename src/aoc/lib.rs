@@ -3,11 +3,12 @@
 mod check;
 mod input;
 mod memory;
+mod parse;
 pub mod prelude;
 mod runtime;
 
 pub use aoc_macros::main;
-pub use input::{Input, Lines, Sections};
+pub use input::{FixedWidthLines, Input, Lines, Sections};
 pub use memory::BumpAllocator;
 
 #[doc(hidden)]
