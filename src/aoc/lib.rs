@@ -7,9 +7,9 @@ mod parse;
 pub mod prelude;
 mod runtime;
 
-pub use aoc_macros::main;
+pub use aoc_macros::{main, static_array};
 pub use input::{FixedWidthLines, Input, Lines, Sections};
-pub use memory::BumpAllocator;
+pub use memory::{BumpAllocator, StaticArray};
 
 #[doc(hidden)]
 pub mod __private {

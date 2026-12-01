@@ -2,6 +2,7 @@ use std::alloc::{GlobalAlloc, Layout};
 use std::cell::{Cell, SyncUnsafeCell};
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Mutex, MutexGuard};
 
 const HEAP_SIZE: usize = 2 * 1024 * 1024 * 1024; // 2 GB
 const ARENA_SIZE: usize = 2 * 1024 * 1024; // 2 MB
@@ -189,5 +190,30 @@ impl Heap {
         }
 
         Some(mapped.cast())
+    }
+}
+
+pub struct StaticArray<T, const N: usize> {
+    values: Mutex<[T; N]>,
+    initial: T,
+    used: AtomicBool,
+}
+
+impl<T: Copy, const N: usize> StaticArray<T, N> {
+    pub const fn new(initial: T) -> Self {
+        StaticArray {
+            values: Mutex::new([initial; N]),
+            initial,
+            used: AtomicBool::new(false),
+        }
+    }
+
+    #[inline]
+    pub fn take(&self) -> MutexGuard<'_, [T; N]> {
+        let mut values = self.values.lock().unwrap();
+        if self.used.swap(true, Relaxed) {
+            values.fill(self.initial);
+        }
+        values
     }
 }
