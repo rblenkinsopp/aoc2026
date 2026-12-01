@@ -2,14 +2,13 @@
 version: 1
 author: XenoPhoenix
 language: Rust
-image: rustlang/rust:nightly-alpine
+dockerfile: .docker/Dockerfile
 code: /code
 workdir: /code
 cmd: "./target/release/day%zeroday% %input%"
-runonce: "apk add musl-dev && cargo build --locked --release --bin day%zeroday%"
+runonce: "cargo build --config .cargo/aocbench.toml --locked --release --bin day%zeroday%"
 persistence:
   - /usr/local/cargo/registry
-  - /var/cache/apk
 environment: [ ]
 daypath: "src/bin/day%zeroday%.rs"
 inputfile: "data/inputs/day%zeroday%.txt"
@@ -18,6 +17,6 @@ common:
   - Cargo.lock
   - Cargo.toml
   - .cargo/config.toml
+  - .cargo/aocbench.toml
   - rust-toolchain.toml
-  - build.rs
   - src/aoc
