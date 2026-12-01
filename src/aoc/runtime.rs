@@ -8,6 +8,7 @@ use crate::input::{BLOCK, Input};
 
 const INPUT_BUFFER_SIZE: usize = 1024 * 1024;
 
+#[cfg_attr(target_os = "linux", unsafe(link_section = ".lbss.input"))]
 static INPUT: SyncUnsafeCell<[u8; INPUT_BUFFER_SIZE]> = SyncUnsafeCell::new([0; INPUT_BUFFER_SIZE]);
 
 /// Runs the AoC solve function for a given day and outputs the answers.

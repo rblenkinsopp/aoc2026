@@ -13,6 +13,7 @@ const _: () = assert!(PADDING.is_power_of_two() && PADDING <= align_of::<Arena>(
 #[repr(align(64))]
 struct Arena(SyncUnsafeCell<[u8; ARENA_SIZE]>);
 
+#[cfg_attr(target_os = "linux", unsafe(link_section = ".lbss.arena"))]
 static ARENA: Arena = Arena(SyncUnsafeCell::new([0; ARENA_SIZE]));
 static ARENA_TAKEN: AtomicBool = AtomicBool::new(false);
 
