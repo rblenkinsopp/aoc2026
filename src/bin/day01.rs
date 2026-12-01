@@ -1,7 +1,6 @@
 use aoc::prelude::*;
 
-// Ids are always 3 digits with non-leading zeros.
-const MIN_ID: usize = 100;
+const ID_DIGITS: usize = 3;
 const MAX_ID: usize = 999;
 
 #[aoc::main]
@@ -9,8 +8,9 @@ fn solve(input: Input) -> (usize, usize) {
     // Count the IDs
     let mut counts: Vec<(usize, usize)> = (0..=MAX_ID).map(|id| (id, 0)).collect();
     input
-        .lines()
-        .for_each(|line| counts[line.as_str().parse::<usize>().unwrap()].1 += 1);
+        .fixed_width_lines(ID_DIGITS)
+        .parse_digits_unsigned()
+        .for_each(|id| counts[id as usize].1 += 1);
 
     // Sort IDs by count after removing unused counts for speed.
     counts.retain(|&(_, count)| count > 0);
@@ -28,28 +28,29 @@ mod tests {
     use super::*;
     use indoc::indoc;
 
+    // Leading zero padded to match real input.
     const SAMPLE: &str = indoc! {"
-        57
-        57
-        55
-        57
-        76
-        78
-        57
-        45
-        43
-        78
-        43
-        76
-        43
-        78
-        57
-        45
-        57
-        76
-        43
-        43
-        76
+        057
+        057
+        055
+        057
+        076
+        078
+        057
+        045
+        043
+        078
+        043
+        076
+        043
+        078
+        057
+        045
+        057
+        076
+        043
+        043
+        076
     "};
     const SAMPLE_PART1_ANSWER: usize = 186276;
     const SAMPLE_PART2_ANSWER: usize = 193050;
