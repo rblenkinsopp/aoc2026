@@ -5,20 +5,30 @@ const MAX_ID: usize = 999;
 
 #[aoc::main]
 fn solve(input: Input) -> (usize, usize) {
-    // Count the IDs
-    let mut counts: Vec<(usize, usize)> = (0..=MAX_ID).map(|id| (id, 0)).collect();
+    // Use a pre-allocated static array to avoid heap allocations.
+    let mut counts = static_array![0u16; MAX_ID + 1];
     input
         .fixed_width_lines(ID_DIGITS)
         .parse_digits_unsigned()
-        .for_each(|id| counts[id as usize].1 += 1);
+        .for_each(|id| counts[id as usize] += 1);
 
-    // Sort IDs by count after removing unused counts for speed.
-    counts.retain(|&(_, count)| count > 0);
-    counts.sort_unstable_by_key(|&(_, count)| count);
+    let mut top_3 = [(0, 0); 3];
+    let mut bottom_3 = [(u16::MAX, 0); 3];
+    for (id, &count) in counts.iter().enumerate() {
+        if count > top_3[0].0 {
+            top_3[0] = (count, id);
+            top_3.sort_unstable();
+        }
 
-    // Get the top 3 and bottom 3 IDs and return the product.
-    let part1 = counts.iter().rev().take(3).map(|&(id, _)| id).product();
-    let part2 = counts.iter().take(3).map(|&(id, _)| id).product();
+        let count = count.wrapping_sub(1);
+        if count < bottom_3[2].0 {
+            bottom_3[2] = (count, id);
+            bottom_3.sort_unstable();
+        }
+    }
+
+    let part1 = top_3.iter().map(|&(_, id)| id).product();
+    let part2 = bottom_3.iter().map(|&(_, id)| id).product();
 
     (part1, part2)
 }
