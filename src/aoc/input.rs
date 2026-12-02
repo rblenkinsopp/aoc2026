@@ -50,6 +50,16 @@ impl<'a> Input<'a> {
         self.bytes.iter().copied()
     }
 
+    #[inline(always)]
+    pub fn blocks<const N: usize>(self) -> impl Iterator<Item = Simd<u8, N>> + 'a {
+        const { assert!(N <= BLOCK) };
+        self.bytes.chunks(N).map(|chunk| {
+            let start = chunk.as_ptr().cast::<[u8; N]>();
+            // SAFETY: Input includes at least BLOCK space after it.
+            Simd::from_array(unsafe { start.read_unaligned() })
+        })
+    }
+
     #[inline]
     pub fn starts_with(self, prefix: &[u8]) -> bool {
         self.bytes.starts_with(prefix)
