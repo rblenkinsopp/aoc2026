@@ -13,6 +13,6 @@ pub use memory::{BumpAllocator, StaticArray};
 
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::check::{check_actual, with_room};
+    pub use crate::check::check_actual;
     pub use crate::runtime::run;
 }

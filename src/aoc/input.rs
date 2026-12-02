@@ -19,6 +19,12 @@ impl<'a> Input<'a> {
     }
 
     #[inline]
+    pub fn sample(text: &str) -> Input<'static> {
+        let buffer = [text.as_bytes(), &[0; BLOCK]].concat().leak();
+        Input::new(&buffer[..text.len()])
+    }
+
+    #[inline]
     pub fn len(self) -> usize {
         self.bytes.len()
     }
