@@ -8,8 +8,11 @@ use crate::input::{BLOCK, Input};
 
 const INPUT_BUFFER_SIZE: usize = 1024 * 1024;
 
+#[repr(align(64))]
+struct InputBuffer(SyncUnsafeCell<[u8; INPUT_BUFFER_SIZE]>);
+
 #[cfg_attr(target_os = "linux", unsafe(link_section = ".lbss.input"))]
-static INPUT: SyncUnsafeCell<[u8; INPUT_BUFFER_SIZE]> = SyncUnsafeCell::new([0; INPUT_BUFFER_SIZE]);
+static INPUT: InputBuffer = InputBuffer(SyncUnsafeCell::new([0; INPUT_BUFFER_SIZE]));
 
 /// Runs the AoC solve function for a given day and outputs the answers.
 ///
@@ -26,7 +29,7 @@ pub unsafe fn run<A: Display, B: Display>(
     let input = {
         let file = unsafe { libc::open(path, libc::O_RDONLY) };
         assert!(file >= 0, "Failed to open input file");
-        let buffer = INPUT.get().cast::<u8>();
+        let buffer = INPUT.0.get().cast::<u8>();
         let length = unsafe { libc::read(file, buffer.cast(), INPUT_BUFFER_SIZE) };
         let length = usize::try_from(length).expect("Failed to read input file");
         // Leaves room after the input, as searches may load a block past its end.
