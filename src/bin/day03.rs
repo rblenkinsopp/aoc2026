@@ -1,60 +1,51 @@
+#![feature(portable_simd)]
+
 use aoc::prelude::*;
+use std::simd::prelude::*;
 
 const CELL_TREE: u8 = b'#';
 
-struct Grid<'a> {
-    data: &'a [u8],
-    width: usize,
-    height: usize,
-}
-
-impl<'a> Grid<'a> {
-    fn from_input(input: &Input<'a>) -> Self {
-        let data = input.as_bytes();
-        let width = data
-            .iter()
-            .position(|&cell| cell == b'\n')
-            .unwrap_or(data.len());
-        let height = data.len().div_ceil(width + 1);
-
-        Self {
-            data,
-            width,
-            height,
-        }
-    }
-
-    #[inline(always)]
-    fn at(&self, (x, y): (usize, usize)) -> u8 {
-        self.data[y * (self.width + 1) + x]
-    }
-}
-
 #[aoc::main]
 fn solve(input: Input) -> (usize, usize) {
-    let grid = Grid::from_input(&input);
+    let grid = input.as_bytes();
+    let width = grid.iter().position(|&cell| cell == b'\n').unwrap();
+    let rows = grid.chunks(width + 1);
+    let height = rows.len();
+
+    // Pre-compute SIMD bit masks from all starting x positions per row.
+    let mut masks = vec![u64x2::splat(0); width * height];
+    for (y, row) in rows.enumerate() {
+        let mut mask: u128 = 0;
+        for (x, &cell) in row[..width].iter().enumerate().rev() {
+            mask = (mask << 1) | u128::from(cell == CELL_TREE);
+            masks[x * height + y] = u64x2::from_le_bytes(mask.to_le_bytes().into());
+        }
+    }
 
     let mut part1 = 0;
     let mut part2 = 0;
 
     // Move a bounding box through the grid, rotating by offsetting along each edge.
-    for y in 0..grid.height {
-        for x in 0..grid.width {
-            for span in 1..(grid.width - x).min(grid.height - y) {
+    let mask_at = |x: usize, y: usize| masks[x * height + y];
+    for y in 0..height {
+        for x in (0..width).step_by(128) {
+            for span in 1..(width - x).min(height - y) {
                 let right = x + span;
                 let bottom = y + span;
 
                 for offset in 0..span {
-                    if grid.at((x + offset, y)) == CELL_TREE
-                        && grid.at((right, y + offset)) == CELL_TREE
-                        && grid.at((right - offset, bottom)) == CELL_TREE
-                        && grid.at((x, bottom - offset)) == CELL_TREE
-                    {
-                        // Only record grid aligned for part1 and both for part2.
+                    let square_mask = mask_at(x + offset, y)
+                        & mask_at(right, y + offset)
+                        & mask_at(right - offset, bottom)
+                        & mask_at(x, bottom - offset);
+
+                    if square_mask != u64x2::splat(0) {
+                        std::hint::cold_path();
+                        let squares = square_mask.count_ones().reduce_sum() as usize;
                         if offset == 0 {
-                            part1 += 1;
+                            part1 += squares;
                         }
-                        part2 += 1;
+                        part2 += squares;
                     }
                 }
             }
