@@ -27,13 +27,12 @@ fn solve(input: Input) -> (usize, usize) {
 
     // Move a bounding box through the grid, rotating by offsetting along each edge.
     let mask_at = |x: usize, y: usize| masks[x * height + y];
-    for y in 0..height {
-        for x in (0..width).step_by(128) {
-            for span in 1..(width - x).min(height - y) {
-                let right = x + span;
-                let bottom = y + span;
-
-                for offset in 0..span {
+    for x in (0..width).step_by(128) {
+        for span in 1..(width - x).min(height) {
+            let right = x + span;
+            for offset in 0..span {
+                for y in 0..height - span {
+                    let bottom = y + span;
                     let square_mask = mask_at(x + offset, y)
                         & mask_at(right, y + offset)
                         & mask_at(right - offset, bottom)
