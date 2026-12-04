@@ -22,7 +22,7 @@ fn solve(input: Input) -> (usize, usize) {
     let mut part1 = 0;
     for line in input.lines() {
         part1 += shortest_pattern(line.as_bytes());
-        long_barcode.extend_from_slice(line.as_bytes());
+        long_barcode.extend(line.bytes());
     }
     (part1, shortest_pattern(&long_barcode))
 }
