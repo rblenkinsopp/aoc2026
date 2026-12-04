@@ -3,14 +3,16 @@ use aoc::prelude::*;
 const WILDCARD: u8 = b'?';
 
 fn shortest_pattern(barcode: &[u8]) -> usize {
+    // 'roygbv' all have different low 5 bits so use that as a crude bitmask to filter.
+    let colour = |cell: u8| u32::from(cell != WILDCARD) << (cell & 0b11111);
     let fits = |period: usize| {
         (0..period).all(|slot| {
-            let mut colours = barcode[slot..]
-                .iter()
-                .step_by(period)
-                .filter(|&&cell| cell != WILDCARD);
-            let first = colours.next();
-            colours.all(|colour| Some(colour) == first)
+            let mut seen_colours = 0;
+            let mut cells = barcode[slot..].iter().step_by(period);
+            cells.all(|&cell| {
+                seen_colours |= colour(cell);
+                seen_colours.count_ones() <= 1
+            })
         })
     };
     (1..).find(|&period| fits(period)).unwrap()
