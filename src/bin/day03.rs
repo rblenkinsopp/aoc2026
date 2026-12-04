@@ -26,17 +26,20 @@ fn solve(input: Input) -> (usize, usize) {
     let mut part2 = 0;
 
     // Move a bounding box through the grid, rotating by offsetting along each edge.
-    let mask_at = |x: usize, y: usize| masks[x * height + y];
     for x in (0..width).step_by(128) {
         for span in 1..(width - x).min(height) {
             let right = x + span;
             for offset in 0..span {
                 for y in 0..height - span {
-                    let bottom = y + span;
-                    let square_mask = mask_at(x + offset, y)
-                        & mask_at(right, y + offset)
-                        & mask_at(right - offset, bottom)
-                        & mask_at(x, bottom - offset);
+                    let mask_at = |x: usize, first_row: usize| {
+                        let start = x * height + first_row;
+                        masks[start..start + (height - span)][y]
+                    };
+
+                    let square_mask = mask_at(x + offset, 0)
+                        & mask_at(right, offset)
+                        & mask_at(right - offset, span)
+                        & mask_at(x, span - offset);
 
                     if square_mask != u64x2::splat(0) {
                         std::hint::cold_path();
