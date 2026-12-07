@@ -33,17 +33,17 @@ impl<'a> Equation<'a> {
     }
 
     fn substitute(&mut self, located: &HashMap<&'a str, Self>) {
-        for object in self.terms.keys().copied().collect_vec() {
-            if let Some(known) = located.get(object) {
-                self.eliminate(object, known);
-            }
+        while let Some((object, known)) = self
+            .terms
+            .keys()
+            .find_map(|object| located.get_key_value(object))
+        {
+            self.eliminate(object, known);
         }
     }
 
     fn eliminate(&mut self, object: &str, other: &Self) {
-        let Some(&coefficient) = self.terms.get(object) else {
-            return;
-        };
+        let coefficient = self.terms[object];
         let other_coefficient = other.terms[object];
         for number in self.terms.values_mut().chain(&mut self.constant) {
             *number *= other_coefficient;
@@ -80,9 +80,11 @@ fn solve(input: Input) -> (String, String) {
         let mut equation = Equation::parse(line.as_str());
         equation.substitute(&located);
         let object = *equation.terms.keys().next().unwrap();
-        for other in located.values_mut() {
-            other.eliminate(object, &equation);
-        }
+        located.insert(object, equation);
+    }
+    for object in located.keys().copied().collect_vec() {
+        let mut equation = located.remove(object).unwrap();
+        equation.substitute(&located);
         located.insert(object, equation);
     }
 
