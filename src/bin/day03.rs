@@ -62,48 +62,48 @@ mod tests {
     use super::*;
     use indoc::indoc;
 
-    const SAMPLE_1_SQUARE_1: &str = indoc! {"
+    const SAMPLE_PART1_1SQUARE_1: &str = indoc! {"
         #...#
         .....
         .....
         .....
         #...#
     "};
-    const SAMPLE_1_SQUARE_2: &str = indoc! {"
+    const SAMPLE_PART1_1SQUARE_2: &str = indoc! {"
         .#..#
         .....
         .....
         .#..#
         .....
     "};
-    const SAMPLE_1_SQUARE_3: &str = indoc! {"
+    const SAMPLE_PART1_1SQUARE_3: &str = indoc! {"
         .....
         .....
         .##..
         .##..
         .....
     "};
-    const SAMPLE_1_SQUARE_4: &str = indoc! {"
+    const SAMPLE_PART1_1SQUARE_4: &str = indoc! {"
         #.###
         .##.#
         ##.##
         .#.#.
         .##.#
     "};
-    const SAMPLE_2_SQUARES_1: &str = indoc! {"
+    const SAMPLE_PART1_2SQUARES_1: &str = indoc! {"
         #..#
         .##.
         .##.
         #..#
     "};
-    const SAMPLE_2_SQUARES_2: &str = indoc! {"
+    const SAMPLE_PART1_2SQUARES_2: &str = indoc! {"
         #...#
         .....
         ..#.#
         .....
         #.#.#
     "};
-    const SAMPLE_2_SQUARES_3: &str = indoc! {"
+    const SAMPLE_PART1_2SQUARES_3: &str = indoc! {"
         #...#..
         .......
         ..#...#
@@ -112,21 +112,21 @@ mod tests {
         .......
         ..#...#
     "};
-    const SAMPLE_2_SQUARES_4: &str = indoc! {"
+    const SAMPLE_PART1_2SQUARES_4: &str = indoc! {"
         .##..
         .##.#
         .....
         #.##.
         ..##.
     "};
-    const SAMPLE_5_SQUARES: &str = indoc! {"
+    const SAMPLE_PART1_5SQUARES: &str = indoc! {"
         #.#.#
         .....
         #.#.#
         .....
         #.#.#
     "};
-    const SAMPLE_30_SQUARES: &str = indoc! {"
+    const SAMPLE_PART1_30SQUARES: &str = indoc! {"
         #####
         #####
         #####
@@ -134,28 +134,28 @@ mod tests {
         #####
     "};
 
-    const SAMPLE_PART2_1_SQUARE_1: &str = indoc! {"
+    const SAMPLE_PART2_1SQUARE_1: &str = indoc! {"
         #...#
         .....
         .....
         .....
         #...#
     "};
-    const SAMPLE_PART2_1_SQUARE_2: &str = indoc! {"
+    const SAMPLE_PART2_1SQUARE_2: &str = indoc! {"
         .#...
         ....#
         .....
         #....
         ...#.
     "};
-    const SAMPLE_PART2_1_SQUARE_3: &str = indoc! {"
+    const SAMPLE_PART2_1SQUARE_3: &str = indoc! {"
         ..#..
         .....
         #...#
         .....
         ..#..
     "};
-    const SAMPLE_PART2_1_SQUARE_4: &str = indoc! {"
+    const SAMPLE_PART2_1SQUARE_4: &str = indoc! {"
         ....#..
         .......
         #......
@@ -164,7 +164,7 @@ mod tests {
         .......
         ..#....
     "};
-    const SAMPLE_PART2_6_SQUARES_1: &str = indoc! {"
+    const SAMPLE_PART2_6SQUARES_1: &str = indoc! {"
         #..#..#
         .......
         .......
@@ -173,7 +173,7 @@ mod tests {
         .......
         #..#..#
     "};
-    const SAMPLE_PART2_6_SQUARES_2: &str = indoc! {"
+    const SAMPLE_PART2_6SQUARES_2: &str = indoc! {"
         ..#....
         ....#..
         .#....#
@@ -182,14 +182,14 @@ mod tests {
         ..#....
         ....#..
     "};
-    const SAMPLE_PART2_5_SQUARES: &str = indoc! {"
+    const SAMPLE_PART2_5SQUARES: &str = indoc! {"
         #.###
         .##.#
         ##.##
         .#.#.
         .##.#
     "};
-    const SAMPLE_PART2_196_SQUARES: &str = indoc! {"
+    const SAMPLE_PART2_196SQUARES: &str = indoc! {"
         #######
         #######
         #######
@@ -201,29 +201,29 @@ mod tests {
 
     #[test]
     fn part1() {
-        assert_eq!(solve(Input::sample(SAMPLE_1_SQUARE_1)).0, 1);
-        assert_eq!(solve(Input::sample(SAMPLE_1_SQUARE_2)).0, 1);
-        assert_eq!(solve(Input::sample(SAMPLE_1_SQUARE_3)).0, 1);
-        assert_eq!(solve(Input::sample(SAMPLE_1_SQUARE_4)).0, 1);
-        assert_eq!(solve(Input::sample(SAMPLE_2_SQUARES_1)).0, 2);
-        assert_eq!(solve(Input::sample(SAMPLE_2_SQUARES_2)).0, 2);
-        assert_eq!(solve(Input::sample(SAMPLE_2_SQUARES_3)).0, 2);
-        assert_eq!(solve(Input::sample(SAMPLE_2_SQUARES_4)).0, 2);
-        assert_eq!(solve(Input::sample(SAMPLE_5_SQUARES)).0, 5);
-        assert_eq!(solve(Input::sample(SAMPLE_30_SQUARES)).0, 30);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_1SQUARE_1)).0, 1);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_1SQUARE_2)).0, 1);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_1SQUARE_3)).0, 1);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_1SQUARE_4)).0, 1);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_2SQUARES_1)).0, 2);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_2SQUARES_2)).0, 2);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_2SQUARES_3)).0, 2);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_2SQUARES_4)).0, 2);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_5SQUARES)).0, 5);
+        assert_eq!(solve(Input::sample(SAMPLE_PART1_30SQUARES)).0, 30);
     }
 
     #[test]
     fn part2() {
-        assert_eq!(solve(Input::sample(SAMPLE_PART2_1_SQUARE_1)).1, 1);
-        assert_eq!(solve(Input::sample(SAMPLE_PART2_1_SQUARE_2)).1, 1);
-        assert_eq!(solve(Input::sample(SAMPLE_PART2_1_SQUARE_3)).1, 1);
-        assert_eq!(solve(Input::sample(SAMPLE_PART2_1_SQUARE_4)).1, 1);
-        assert_eq!(solve(Input::sample(SAMPLE_PART2_6_SQUARES_1)).1, 6);
-        assert_eq!(solve(Input::sample(SAMPLE_PART2_6_SQUARES_2)).1, 6);
-        assert_eq!(solve(Input::sample(SAMPLE_PART2_5_SQUARES)).1, 5);
-        assert_eq!(solve(Input::sample(SAMPLE_PART2_196_SQUARES)).1, 196);
+        assert_eq!(solve(Input::sample(SAMPLE_PART2_1SQUARE_1)).1, 1);
+        assert_eq!(solve(Input::sample(SAMPLE_PART2_1SQUARE_2)).1, 1);
+        assert_eq!(solve(Input::sample(SAMPLE_PART2_1SQUARE_3)).1, 1);
+        assert_eq!(solve(Input::sample(SAMPLE_PART2_1SQUARE_4)).1, 1);
+        assert_eq!(solve(Input::sample(SAMPLE_PART2_6SQUARES_1)).1, 6);
+        assert_eq!(solve(Input::sample(SAMPLE_PART2_6SQUARES_2)).1, 6);
+        assert_eq!(solve(Input::sample(SAMPLE_PART2_5SQUARES)).1, 5);
+        assert_eq!(solve(Input::sample(SAMPLE_PART2_196SQUARES)).1, 196);
     }
 
-    //aoc::check_actual!(solve);
+    aoc::check_actual!(solve);
 }
