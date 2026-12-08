@@ -110,5 +110,5 @@ mod tests {
 
     aoc::check_part1!(solve_sample, SAMPLE, SAMPLE_PART1_ANSWER);
     aoc::check_part2!(solve_sample, SAMPLE, SAMPLE_PART2_ANSWER);
-    //aoc::check_actual!(solve);
+    aoc::check_actual!(solve);
 }
