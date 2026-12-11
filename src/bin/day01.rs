@@ -1,7 +1,6 @@
 #![feature(portable_simd)]
 
 use aoc::prelude::*;
-use std::simd::prelude::*;
 
 const ID_DIGITS: usize = 3;
 const MAX_ID: usize = 999;
