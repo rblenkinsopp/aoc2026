@@ -27,7 +27,7 @@ fn solve(input: Input) -> (String, String) {
             .map(|mut position| {
                 while position >= seed.len() {
                     let offset = position - seed.len();
-                    let pass = (1 + (1 + 8 * offset).isqrt()) / 2;
+                    let pass = (1 + 8 * offset).isqrt().div_ceil(2);
                     position = 2 * pass - 2 - (offset - pass * (pass - 1) / 2);
                 }
                 seed[position] as char
