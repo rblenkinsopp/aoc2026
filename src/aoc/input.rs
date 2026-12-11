@@ -4,6 +4,8 @@ use std::simd::prelude::*;
 use std::slice::SliceIndex;
 use std::{array, fmt, slice};
 
+use crate::grid::{Grid, GridView};
+
 pub(crate) const BLOCK: usize = 64;
 pub(crate) type Mask = u64;
 
@@ -81,6 +83,16 @@ impl<'a> Input<'a> {
     pub fn slice(self, range: impl SliceIndex<[u8], Output = [u8]>) -> Self {
         let bytes = &self.bytes[range];
         Input { bytes }
+    }
+
+    #[inline]
+    pub fn as_grid(self) -> GridView<'a> {
+        GridView::from_bytes(self.bytes)
+    }
+
+    #[inline]
+    pub fn to_grid(self, border: u8) -> Grid {
+        self.as_grid().to_grid(border)
     }
 
     #[inline]

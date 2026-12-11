@@ -1,6 +1,7 @@
 #![feature(portable_simd, sync_unsafe_cell)]
 
 mod check;
+mod grid;
 mod input;
 mod memory;
 mod parse;
@@ -8,6 +9,7 @@ pub mod prelude;
 mod runtime;
 
 pub use aoc_macros::{main, static_array};
+pub use grid::{Cells, Grid, GridView, Point};
 pub use input::{FixedWidthLines, Input, Lines, Sections};
 pub use memory::{BumpAllocator, StaticArray};
 

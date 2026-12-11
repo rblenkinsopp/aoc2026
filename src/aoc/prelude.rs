@@ -1,3 +1,4 @@
+pub use crate::grid::{Grid, GridView, Point};
 pub use crate::input::Input;
 pub use crate::memory::StaticArray;
 pub use crate::static_array;
