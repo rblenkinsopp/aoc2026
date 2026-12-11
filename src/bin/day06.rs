@@ -1,5 +1,4 @@
 use aoc::prelude::*;
-use std::collections::VecDeque;
 
 const MAX_LIGHTS: usize = 10_000;
 const ANCHORS: [(usize, [i32; 2]); 3] = [(1, [47, 30]), (2, [29, 59]), (3, [56, 35])];
