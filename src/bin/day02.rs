@@ -1,7 +1,6 @@
 #![feature(portable_simd)]
 
 use aoc::prelude::*;
-use std::simd::prelude::*;
 
 const NUM_WAYPOINTS: usize = 6;
 fn waypoint_index(waypoint: u8) -> usize {
@@ -47,8 +46,12 @@ fn solve(input: Input) -> (usize, usize) {
     }
     let part1 = last + NUM_WAYPOINTS * loops - start;
 
-    // TODO: This trick currently only works for the real inputs, not the tests.
-    let part2 = (waypoints.len() * NUM_WAYPOINTS) - NUM_WAYPOINTS + 1;
+    let backwards_from_start = b"rvbgyo";
+    let furthest_back = (1..NUM_WAYPOINTS)
+        .rev()
+        .find(|&steps| waypoints.contains(&backwards_from_start[steps]))
+        .unwrap_or(0);
+    let part2 = waypoints.len() * NUM_WAYPOINTS - furthest_back;
     (part1, part2)
 }
 
