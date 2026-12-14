@@ -54,29 +54,28 @@ mod tests {
     use super::*;
     use indoc::indoc;
 
-    // Leading zero padded to match real input.
     const SAMPLE: &str = indoc! {"
-        057
-        057
-        055
-        057
-        076
-        078
-        057
-        045
-        043
-        078
-        043
-        076
-        043
-        078
-        057
-        045
-        057
-        076
-        043
-        043
-        076
+        57
+        57
+        55
+        57
+        76
+        78
+        57
+        45
+        43
+        78
+        43
+        76
+        43
+        78
+        57
+        45
+        57
+        76
+        43
+        43
+        76
     "};
     const SAMPLE_PART1_ANSWER: usize = 186276;
     const SAMPLE_PART2_ANSWER: usize = 193050;
