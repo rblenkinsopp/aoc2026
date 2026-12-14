@@ -1,16 +1,19 @@
 use aoc::prelude::*;
 
 const MAX_LIGHTS: usize = 10_000;
-const ANCHORS: [(usize, [i32; 2]); 3] = [(1, [47, 30]), (2, [29, 59]), (3, [56, 35])];
+const ANCHORS: [(usize, Point); 3] = [
+    (1, Point::new(47, 30)),
+    (2, Point::new(29, 59)),
+    (3, Point::new(56, 35)),
+];
 const TARGET: usize = 2026;
-const DIRECTIONS: [[i32; 2]; 4] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 #[aoc::main]
 fn solve(input: Input) -> (usize, String) {
     solve_anchored(input, ANCHORS, TARGET)
 }
 
-fn solve_anchored(input: Input, anchors: [(usize, [i32; 2]); 3], target: usize) -> (usize, String) {
+fn solve_anchored(input: Input, anchors: [(usize, Point); 3], target: usize) -> (usize, String) {
     let mut connections = vec![vec![]; MAX_LIGHTS];
     for line in input.lines() {
         let (light, connected) = line.as_str().split_once('-').unwrap();
@@ -52,36 +55,32 @@ fn solve_anchored(input: Input, anchors: [(usize, [i32; 2]); 3], target: usize) 
 
     let position = |light: usize| {
         let (along, across) = (from_corner[light], from_adjacent_corner[light]);
-        [
+        Point::new(
             (along - across + side_length) / 2,
             (along + across - side_length) / 2,
-        ]
+        )
     };
-    let middle = [side_length / 2; 2];
+    let middle = Point::new(side_length / 2, side_length / 2);
     let part1 = (0..MAX_LIGHTS)
         .find(|&light| !connections[light].is_empty() && position(light) == middle)
         .unwrap();
 
-    let (anchor, [anchor_x, anchor_y]) = anchors[0];
-    let [anchor_grid_x, anchor_grid_y] = position(anchor);
-    let place = |light: usize, (u, v): ([i32; 2], [i32; 2])| {
-        let [x, y] = position(light);
-        let [x, y] = [x - anchor_grid_x, y - anchor_grid_y];
-        [
-            anchor_x + x * u[0] + y * v[0],
-            anchor_y + x * u[1] + y * v[1],
-        ]
+    let (anchor, placed_anchor) = anchors[0];
+    let anchor_position = position(anchor);
+    let place = |light: usize, (u, v): (Point, Point)| {
+        let offset = position(light) - anchor_position;
+        placed_anchor + u * offset.x + v * offset.y
     };
-    let axes = DIRECTIONS
+    let axes = Point::ORTHOGONAL
         .into_iter()
-        .cartesian_product(DIRECTIONS)
+        .cartesian_product(Point::ORTHOGONAL)
         .find(|&axes| {
             anchors
                 .iter()
                 .all(|&(light, placed)| place(light, axes) == placed)
         })
         .unwrap();
-    let [x, y] = place(target, axes);
+    let Point { x, y } = place(target, axes);
 
     (part1, format!("{x},{y}"))
 }
@@ -104,7 +103,12 @@ mod tests {
     const SAMPLE_PART2_ANSWER: &str = "12,22";
 
     fn solve_sample(input: Input) -> (usize, String) {
-        solve_anchored(input, [(1, [11, 20]), (2, [10, 22]), (3, [12, 20])], 7)
+        let anchors = [
+            (1, Point::new(11, 20)),
+            (2, Point::new(10, 22)),
+            (3, Point::new(12, 20)),
+        ];
+        solve_anchored(input, anchors, 7)
     }
 
     aoc::check_part1!(solve_sample, SAMPLE, SAMPLE_PART1_ANSWER);
