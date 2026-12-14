@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=./.aocbench.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ShaneMcC/AoCBench/HEAD/aocbench.schema.json
 version: 1
 author: XenoPhoenix
 language: Rust
