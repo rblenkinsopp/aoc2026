@@ -121,8 +121,16 @@ impl<'a> Input<'a> {
     }
 
     #[inline]
-    pub fn sections(self) -> Sections<'a> {
-        Sections { rest: Some(self) }
+    pub fn sections(self) -> Split<'a> {
+        self.split(b"\n\n")
+    }
+
+    #[inline]
+    pub fn split(self, delimiter: &'a [u8]) -> Split<'a> {
+        Split {
+            rest: Some(self),
+            delimiter,
+        }
     }
 
     #[inline]
@@ -290,17 +298,18 @@ impl<'a> Iterator for FixedWidthLines<'a> {
 }
 
 #[derive(Clone)]
-pub struct Sections<'a> {
+pub struct Split<'a> {
     rest: Option<Input<'a>>,
+    delimiter: &'a [u8],
 }
 
-impl<'a> Iterator for Sections<'a> {
+impl<'a> Iterator for Split<'a> {
     type Item = Input<'a>;
 
     #[inline]
     fn next(&mut self) -> Option<Input<'a>> {
         let rest = self.rest?;
-        match rest.split_once(b"\n\n") {
+        match rest.split_once(self.delimiter) {
             Some((section, rest)) => {
                 self.rest = Some(rest);
                 Some(section)
