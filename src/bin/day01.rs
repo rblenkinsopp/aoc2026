@@ -2,7 +2,6 @@
 
 use aoc::prelude::*;
 
-const ID_DIGITS: usize = 3;
 const MAX_ID: usize = 999;
 
 #[aoc::main]
@@ -10,7 +9,7 @@ fn solve(input: Input) -> (usize, usize) {
     // Use a pre-allocated static array to avoid heap allocations.
     let mut counts = static_array![0u16; MAX_ID + 1];
     input
-        .fixed_width_lines(ID_DIGITS)
+        .fixed_width_lines()
         .parse_digits_unsigned()
         .for_each(|id| counts[id as usize] += 1);
 

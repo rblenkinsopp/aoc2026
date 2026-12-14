@@ -107,7 +107,8 @@ impl<'a> Input<'a> {
     }
 
     #[inline]
-    pub fn fixed_width_lines(self, width: usize) -> FixedWidthLines<'a> {
+    pub fn fixed_width_lines(self) -> FixedWidthLines<'a> {
+        let width = self.find(b"\n").unwrap_or(self.len());
         assert!(
             (self.len() + 1) % (width + 1) <= 1,
             "Lines are not all that width"
