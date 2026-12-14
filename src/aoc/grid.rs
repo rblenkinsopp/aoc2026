@@ -1,5 +1,6 @@
 use std::ops::{Add, AddAssign, Deref, Index, IndexMut, Mul, Sub};
 use std::simd::prelude::*;
+use std::slice;
 
 use crate::input::{BLOCK, Mask, MatchMask};
 
@@ -80,6 +81,96 @@ impl AddAssign for Point {
     #[inline]
     fn add_assign(&mut self, other: Point) {
         *self = *self + other;
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Direction {
+    Up,
+    Right,
+    Down,
+    Left,
+}
+
+impl Direction {
+    pub const ALL: [Direction; 4] = [
+        Direction::Up,
+        Direction::Right,
+        Direction::Down,
+        Direction::Left,
+    ];
+
+    #[inline]
+    pub const fn point(self) -> Point {
+        match self {
+            Direction::Up => Point::UP,
+            Direction::Right => Point::RIGHT,
+            Direction::Down => Point::DOWN,
+            Direction::Left => Point::LEFT,
+        }
+    }
+
+    #[inline]
+    pub const fn opposite(self) -> Self {
+        match self {
+            Direction::Up => Direction::Down,
+            Direction::Right => Direction::Left,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+        }
+    }
+
+    #[inline]
+    pub const fn turn_right(self) -> Self {
+        match self {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+
+    #[inline]
+    pub const fn turn_left(self) -> Self {
+        self.turn_right().opposite()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Directions<T>([T; 4]);
+
+impl<T: Copy> Directions<T> {
+    #[inline]
+    pub const fn all(value: T) -> Self {
+        Directions([value; 4])
+    }
+}
+
+impl<T> Directions<T> {
+    #[inline]
+    pub fn from_fn(value: impl FnMut(Direction) -> T) -> Self {
+        Directions(Direction::ALL.map(value))
+    }
+
+    #[inline]
+    pub fn iter(&self) -> slice::Iter<'_, T> {
+        self.0.iter()
+    }
+}
+
+impl<T> Index<Direction> for Directions<T> {
+    type Output = T;
+
+    #[inline]
+    fn index(&self, direction: Direction) -> &T {
+        &self.0[direction as usize]
+    }
+}
+
+impl<T> IndexMut<Direction> for Directions<T> {
+    #[inline]
+    fn index_mut(&mut self, direction: Direction) -> &mut T {
+        &mut self.0[direction as usize]
     }
 }
 
@@ -226,9 +317,34 @@ impl<T, S: Deref<Target = [T]>> Cells<S> {
 
     #[inline]
     pub fn all_positions(&self) -> impl Iterator<Item = usize> + use<T, S> {
+        self.all_positions_from(0)
+    }
+
+    #[inline]
+    pub fn all_positions_from(&self, start: usize) -> impl Iterator<Item = usize> + use<T, S> {
         let Shape { width, height } = self.shape;
         let stride = self.stride();
-        (0..height).flat_map(move |y| y * stride..y * stride + width)
+        (start / stride..height).flat_map(move |y| (y * stride).max(start)..y * stride + width)
+    }
+
+    #[inline]
+    pub fn adjacent(&self) -> [isize; 8] {
+        Point::ADJACENT.map(|direction| self.shape.delta(direction))
+    }
+
+    #[inline]
+    pub fn delta(&self, direction: Point) -> isize {
+        self.shape.delta(direction)
+    }
+
+    #[inline]
+    pub fn neighbour(&self, position: usize, direction: Direction) -> usize {
+        position.wrapping_add_signed(self.delta(direction.point()))
+    }
+
+    #[inline]
+    pub fn neighbours(&self, position: usize) -> [usize; 4] {
+        Direction::ALL.map(|direction| self.neighbour(position, direction))
     }
 }
 
@@ -244,29 +360,6 @@ impl<S: Deref<Target = [u8]>> Cells<S> {
         self.rows()
             .enumerate()
             .flat_map(move |(y, row)| offsets(row, byte).map(move |x| y * stride + x))
-    }
-}
-
-impl<T> Grid<T> {
-    #[inline]
-    pub fn orthogonal(&self) -> [isize; 4] {
-        Point::ORTHOGONAL.map(|direction| self.shape.delta(direction))
-    }
-
-    #[inline]
-    pub fn adjacent(&self) -> [isize; 8] {
-        Point::ADJACENT.map(|direction| self.shape.delta(direction))
-    }
-
-    #[inline]
-    pub fn delta(&self, direction: Point) -> isize {
-        self.shape.delta(direction)
-    }
-
-    #[inline]
-    pub fn neighbours(&self, position: usize) -> [usize; 4] {
-        self.orthogonal()
-            .map(|step| position.wrapping_add_signed(step))
     }
 }
 

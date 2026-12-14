@@ -1,13 +1,13 @@
-pub use crate::grid::{Grid, GridView, Point};
+pub use crate::grid::{Direction, Directions, Grid, GridView, Point};
 pub use crate::input::Input;
 pub use crate::memory::StaticArray;
 pub use crate::static_array;
-pub use std::cmp::{Ordering, Reverse};
-pub use std::collections::*;
-pub use std::simd::prelude::*;
 pub use itertools::*;
 use rustc_hash::FxBuildHasher;
 pub use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+pub use std::cmp::{Ordering, Reverse};
+pub use std::collections::*;
+pub use std::simd::prelude::*;
 
 pub trait HashCollectionExt: Sized {
     #[inline]
