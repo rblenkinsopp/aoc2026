@@ -1,4 +1,4 @@
-#![feature(portable_simd, slice_range, sync_unsafe_cell)]
+#![feature(min_specialization, portable_simd, slice_range, sync_unsafe_cell)]
 
 mod check;
 mod grid;
