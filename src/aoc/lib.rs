@@ -9,7 +9,7 @@ pub mod prelude;
 mod runtime;
 
 pub use aoc_macros::{main, static_array};
-pub use grid::{Cells, Direction, Directions, Grid, GridView, Point};
+pub use grid::{Direction, Directions, Grid, GridView, Point, Shape};
 pub use input::{Delimiter, FixedWidthLines, Input, Lines, Split};
 pub use memory::{BumpAllocator, StaticArray};
 pub use parse::ParseInt;

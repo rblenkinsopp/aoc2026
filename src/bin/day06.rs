@@ -70,9 +70,10 @@ fn solve_anchored(input: Input, anchors: [(usize, Point); 3], target: usize) -> 
         let offset = position(light) - anchor_position;
         placed_anchor + u * offset.x + v * offset.y
     };
-    let axes = Point::ORTHOGONAL
+    let directions = Direction::ALL.map(Direction::point);
+    let axes = directions
         .into_iter()
-        .cartesian_product(Point::ORTHOGONAL)
+        .cartesian_product(directions)
         .find(|&axes| {
             anchors
                 .iter()

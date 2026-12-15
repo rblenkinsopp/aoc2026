@@ -22,13 +22,14 @@ impl Region {
     }
 
     fn instructions_from(&self, start: usize) -> Grid<u32> {
-        let mut instructions = Grid::new(self.tiles.width(), self.tiles.height(), UNREACHABLE);
+        let mut instructions = self.tiles.shape().filled(UNREACHABLE);
         instructions[start] = 0;
         let mut queue = VecDeque::from([start]);
         while let Some(tile) = queue.pop_front() {
+            let distance = instructions[tile] + 1;
             for next in self.tiles.neighbours(tile) {
                 if self.tiles[next] != CRYSTAL && instructions[next] == UNREACHABLE {
-                    instructions[next] = instructions[tile] + 1;
+                    instructions[next] = distance;
                     queue.push_back(next);
                 }
             }
@@ -170,7 +171,7 @@ impl Robot {
             .all_positions()
             .filter(|&tile| instructions[tile] != UNREACHABLE)
             .collect_vec();
-        let mut index = Grid::new(tiles.width(), tiles.height(), 0);
+        let mut index = tiles.shape().filled(0);
         for (local, &tile) in reachable.iter().enumerate() {
             index[tile] = local;
         }
@@ -178,14 +179,14 @@ impl Robot {
         let moves = reachable
             .iter()
             .map(|&tile| {
-                Directions::from_fn(|direction| {
+                Direction::ALL.map(|direction| {
                     let next = tiles.neighbour(tile, direction);
                     // BONK: Don't move if the robot hits a crystal.
                     index[if tiles[next] == CRYSTAL { tile } else { next }]
                 })
             })
             .collect_vec();
-        let mut previous = vec![Directions::from_fn(|_| Vec::new()); reachable.len()];
+        let mut previous = vec![[const { Vec::new() }; 4]; reachable.len()];
         for (tile, nexts) in moves.iter().enumerate() {
             for direction in Direction::ALL {
                 previous[nexts[direction]][direction].push(tile);

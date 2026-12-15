@@ -110,8 +110,8 @@ impl<'a> Input<'a> {
     }
 
     #[inline]
-    pub fn to_grid(self, border: u8) -> Grid {
-        self.as_grid().to_grid(border)
+    pub fn to_grid(self, halo: u8) -> Grid {
+        self.as_grid().to_grid(halo)
     }
 
     #[inline]

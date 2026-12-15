@@ -51,6 +51,11 @@ struct Tile {
 }
 
 impl Tile {
+    const BLOCKED: Self = Self {
+        connections: [Blocked; 4],
+        trace_end: 0,
+    };
+
     fn base_print_time(self) -> u64 {
         TRACES
             .iter()
@@ -91,41 +96,34 @@ struct Mainboard {
 
 impl Mainboard {
     fn from_input(input: Input) -> Self {
-        // Read in with an obstructed halo to make everything easier.
-        let tiles = input.to_grid(OBSTRUCTION);
-        let obstruction = Tile {
-            connections: Directions::all(Blocked),
-            trace_end: 0,
-        };
+        let layout = input.to_grid(OBSTRUCTION);
+        let mut tiles = layout.shape().filled(Tile::BLOCKED);
+        let mut queue = Vec::new();
+
+        for tile in layout.all_positions() {
+            if layout[tile] == OBSTRUCTION {
+                continue;
+            }
+            queue.push(tile);
+            tiles[tile] = Tile {
+                connections: layout.neighbours(tile).map(|next| match layout[next] {
+                    OBSTRUCTION => Blocked,
+                    _ => Unknown,
+                }),
+                trace_end: tile,
+            };
+        }
+
         let mut mainboard = Self {
-            tiles: Grid::new(tiles.width(), tiles.height(), obstruction),
-            missing_connections: 0,
-            queue: Vec::new(),
+            tiles,
+            missing_connections: queue.len(),
+            queue,
             guessing: false,
             history: Vec::new(),
         };
 
-        // Queue up everything that's not an obstructed tile.
-        mainboard.queue = tiles
-            .all_positions()
-            .filter(|&tile| tiles[tile] != OBSTRUCTION)
-            .collect();
-        mainboard.missing_connections = mainboard.queue.len();
-        for &tile in &mainboard.queue {
-            let connections = Directions::from_fn(|direction| {
-                if tiles[tiles.neighbour(tile, direction)] == OBSTRUCTION {
-                    Blocked
-                } else {
-                    Unknown
-                }
-            });
-            mainboard.tiles[tile] = Tile {
-                connections,
-                trace_end: tile,
-            };
-        }
-        for tile in tiles.all_positions() {
-            let Some(trace) = TRACES.iter().find(|trace| trace.shape == tiles[tile]) else {
+        for tile in layout.all_positions() {
+            let Some(trace) = TRACES.iter().find(|trace| trace.shape == layout[tile]) else {
                 continue;
             };
             for direction in Direction::ALL {

@@ -81,18 +81,18 @@ struct DeployedRoom {
 
 impl DeployedRoom {
     const WALL: Self = Self {
-        fewest_steps: Directions::all(Directions::all(UNREACHABLE)),
+        fewest_steps: [[UNREACHABLE; 4]; 4],
     };
     const FLOOR: Self = Self {
-        fewest_steps: Directions::all(Directions::all(0)),
+        fewest_steps: [[0; 4]; 4],
     };
 
     fn from_layout(layout: &Grid, inside: &DeployedRooms) -> Self {
         let middle = layout.width() as i32 / 2;
         let centre = Point::new(middle, middle);
-        let doorways = Directions::from_fn(|side| layout.position(centre + side.point() * middle));
+        let doorways = Direction::ALL.map(|side| layout.position(centre + side.point() * middle));
         let fewest_steps =
-            Directions::from_fn(|from| Self::dijkstra(layout, inside, &doorways, from));
+            Direction::ALL.map(|from| Self::dijkstra(layout, inside, &doorways, from));
         Self { fewest_steps }
     }
 
@@ -103,11 +103,7 @@ impl DeployedRoom {
         doorways: &Directions<usize>,
         from: Direction,
     ) -> Directions<usize> {
-        let mut steps = Grid::new(
-            layout.width(),
-            layout.height(),
-            Directions::all(UNREACHABLE),
-        );
+        let mut steps = layout.shape().filled([UNREACHABLE; 4]);
 
         let crossings = |position: usize, entry: Direction| {
             let cell = inside.get(&layout[position]).unwrap_or(&DeployedRoom::WALL);
@@ -132,7 +128,7 @@ impl DeployedRoom {
                 }
             }
         }
-        Directions::from_fn(|to| steps[doorways[to]][to])
+        Direction::ALL.map(|to| steps[doorways[to]][to])
     }
 }
 

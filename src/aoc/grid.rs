@@ -1,6 +1,5 @@
 use std::ops::{Add, AddAssign, Deref, Index, IndexMut, Mul, Sub};
 use std::simd::prelude::*;
-use std::slice;
 
 use crate::input::{BLOCK, Mask, MatchMask};
 
@@ -11,24 +10,6 @@ pub struct Point {
 }
 
 impl Point {
-    pub const UP: Point = Point::new(0, -1);
-    pub const RIGHT: Point = Point::new(1, 0);
-    pub const DOWN: Point = Point::new(0, 1);
-    pub const LEFT: Point = Point::new(-1, 0);
-
-    pub const ORTHOGONAL: [Point; 4] = [Point::UP, Point::RIGHT, Point::DOWN, Point::LEFT];
-
-    pub const ADJACENT: [Point; 8] = [
-        Point::new(0, -1),
-        Point::new(1, -1),
-        Point::new(1, 0),
-        Point::new(1, 1),
-        Point::new(0, 1),
-        Point::new(-1, 1),
-        Point::new(-1, 0),
-        Point::new(-1, -1),
-    ];
-
     #[inline]
     pub const fn new(x: i32, y: i32) -> Self {
         Point { x, y }
@@ -103,10 +84,10 @@ impl Direction {
     #[inline]
     pub const fn point(self) -> Point {
         match self {
-            Direction::Up => Point::UP,
-            Direction::Right => Point::RIGHT,
-            Direction::Down => Point::DOWN,
-            Direction::Left => Point::LEFT,
+            Direction::Up => Point::new(0, -1),
+            Direction::Right => Point::new(1, 0),
+            Direction::Down => Point::new(0, 1),
+            Direction::Left => Point::new(-1, 0),
         }
     }
 
@@ -136,51 +117,36 @@ impl Direction {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Directions<T>([T; 4]);
+pub type Directions<T> = [T; 4];
 
-impl<T: Copy> Directions<T> {
-    #[inline]
-    pub const fn all(value: T) -> Self {
-        Directions([value; 4])
-    }
-}
-
-impl<T> Directions<T> {
-    #[inline]
-    pub fn from_fn(value: impl FnMut(Direction) -> T) -> Self {
-        Directions(Direction::ALL.map(value))
-    }
-
-    #[inline]
-    pub fn iter(&self) -> slice::Iter<'_, T> {
-        self.0.iter()
-    }
-}
-
-impl<T> Index<Direction> for Directions<T> {
+impl<T> Index<Direction> for [T; 4] {
     type Output = T;
 
     #[inline]
     fn index(&self, direction: Direction) -> &T {
-        &self.0[direction as usize]
+        &self[direction as usize]
     }
 }
 
-impl<T> IndexMut<Direction> for Directions<T> {
+impl<T> IndexMut<Direction> for [T; 4] {
     #[inline]
     fn index_mut(&mut self, direction: Direction) -> &mut T {
-        &mut self.0[direction as usize]
+        &mut self[direction as usize]
     }
 }
 
 #[derive(Clone, Copy)]
-struct Shape {
+pub struct Shape {
     width: usize,
     height: usize,
 }
 
 impl Shape {
+    #[inline]
+    pub fn filled<T: Clone>(self, value: T) -> Grid<T> {
+        Grid::new(self.width, self.height, value)
+    }
+
     #[inline]
     fn stride(self) -> usize {
         self.width + 1
@@ -226,11 +192,7 @@ impl<'a> GridView<'a> {
         let stride = width + 1;
 
         // Handle a last row with or without a line break.
-        let height = if bytes.is_empty() {
-            0
-        } else {
-            (bytes.len() + 1) / stride
-        };
+        let height = bytes.len().div_ceil(stride);
 
         debug_assert!(
             bytes.len() == height * stride || bytes.len() + 1 == height * stride,
@@ -243,8 +205,8 @@ impl<'a> GridView<'a> {
         }
     }
 
-    pub(crate) fn to_grid(self, border: u8) -> Grid {
-        let mut grid = Grid::new(self.width(), self.height(), border);
+    pub(crate) fn to_grid(self, halo: u8) -> Grid {
+        let mut grid = Grid::new(self.width(), self.height(), halo);
         for (y, row) in self.rows().enumerate() {
             let start = grid.offset + y * grid.stride();
             grid.cells[start..start + row.len()].copy_from_slice(row);
@@ -267,6 +229,11 @@ impl<T: Clone> Grid<T> {
 }
 
 impl<T, S: Deref<Target = [T]>> Cells<S> {
+    #[inline]
+    pub fn shape(&self) -> Shape {
+        self.shape
+    }
+
     #[inline]
     pub fn width(&self) -> usize {
         self.shape.width
@@ -328,15 +295,12 @@ impl<T, S: Deref<Target = [T]>> Cells<S> {
     }
 
     #[inline]
-    pub fn adjacent(&self) -> [isize; 8] {
-        Point::ADJACENT.map(|direction| self.shape.delta(direction))
-    }
-
-    #[inline]
     pub fn delta(&self, direction: Point) -> isize {
         self.shape.delta(direction)
     }
+}
 
+impl<T> Grid<T> {
     #[inline]
     pub fn neighbour(&self, position: usize, direction: Direction) -> usize {
         position.wrapping_add_signed(self.delta(direction.point()))
@@ -357,9 +321,15 @@ impl<S: Deref<Target = [u8]>> Cells<S> {
     #[inline]
     pub fn positions(&self, byte: u8) -> impl Iterator<Item = usize> {
         let stride = self.stride();
-        self.rows()
-            .enumerate()
-            .flat_map(move |(y, row)| offsets(row, byte).map(move |x| y * stride + x))
+        let len = (self.height() * stride).saturating_sub(1);
+        let cells = &self.cells[self.offset..self.offset + len];
+        let mut separator = self.width();
+        offsets(cells, byte).filter(move |&position| {
+            while position > separator {
+                separator += stride;
+            }
+            position != separator
+        })
     }
 }
 
