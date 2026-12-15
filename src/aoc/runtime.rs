@@ -37,7 +37,7 @@ pub unsafe fn run<A: Display, B: Display>(
             length + BLOCK <= INPUT_BUFFER_SIZE,
             "Input file is too large"
         );
-        Input::new(unsafe { slice::from_raw_parts(buffer, length) })
+        Input::new(unsafe { slice::from_raw_parts(buffer, length + BLOCK) })
     };
 
     // Solve the puzzle.

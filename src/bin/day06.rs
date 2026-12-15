@@ -16,10 +16,9 @@ fn solve(input: Input) -> (usize, String) {
 fn solve_anchored(input: Input, anchors: [(usize, Point); 3], target: usize) -> (usize, String) {
     let mut connections = vec![vec![]; MAX_LIGHTS];
     for line in input.lines() {
-        let (light, connected) = line.as_str().split_once('-').unwrap();
-        let light = light.parse::<usize>().unwrap();
-        for other in connected.split(',') {
-            let other = other.parse::<usize>().unwrap();
+        let (light, connected) = line.split_once(b'-').unwrap();
+        let light = light.parse::<usize>();
+        for other in connected.split(b',').map_parse::<usize>() {
             connections[light].push(other);
             connections[other].push(light);
         }

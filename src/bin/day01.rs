@@ -10,8 +10,8 @@ fn solve(input: Input) -> (usize, usize) {
     let mut counts = static_array![0u16; MAX_ID + 1];
     input
         .fixed_width_lines()
-        .parse_digits_unsigned()
-        .for_each(|id| counts[id as usize] += 1);
+        .map_parse::<usize>()
+        .for_each(|id| counts[id] += 1);
 
     let mut top_3 = [(0, 0); 3];
     let mut bottom_3 = [(u16::MAX, 0); 3];

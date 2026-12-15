@@ -5,19 +5,9 @@ const PASSWORD_OFFSET: usize = 100000000000000;
 #[aoc::main]
 fn solve(input: Input) -> (String, String) {
     let (seed, start, length) = input.lines().collect_tuple().unwrap();
-    let seed = seed.as_str().strip_prefix("Seed: ").unwrap().as_bytes();
-    let start: usize = start
-        .as_str()
-        .strip_prefix("Password start: ")
-        .unwrap()
-        .parse::<usize>()
-        .unwrap();
-    let length = length
-        .as_str()
-        .strip_prefix("Password length: ")
-        .unwrap()
-        .parse::<usize>()
-        .unwrap();
+    let seed = seed.strip_prefix("Seed: ").unwrap();
+    let start: usize = start.strip_prefix("Password start: ").unwrap().parse();
+    let length: usize = length.strip_prefix("Password length: ").unwrap().parse();
 
     // The naive way of solving this explodes to TBs of memory so we have to work back from the
     // final position to the position in the original seed value.

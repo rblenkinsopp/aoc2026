@@ -16,7 +16,7 @@ struct Schematic {
 
 impl Schematic {
     fn from_input(input: Input) -> Self {
-        let rooms = input.split(b"\n\n\n").map(Room::parse).collect();
+        let rooms = input.split("\n\n\n").map(Room::parse).collect();
         Self { rooms }
     }
 
@@ -53,10 +53,10 @@ struct Room {
 impl Room {
     fn parse(room: Input) -> (u8, Self) {
         let (name, layouts) = room
-            .strip_prefix(b"Room \"")
-            .and_then(|room| room.split_once(b"\":\n\n"))
+            .strip_prefix("Room \"")
+            .and_then(|room| room.split_once("\":\n\n"))
             .unwrap();
-        let [recursive, mundane] = layouts.split_sections();
+        let (recursive, mundane) = layouts.split_once("\n\n").unwrap();
         let room = Self {
             recursive: recursive.to_grid(OUTSIDE),
             mundane: mundane.to_grid(OUTSIDE),

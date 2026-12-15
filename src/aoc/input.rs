@@ -1,93 +1,112 @@
 use std::iter::Copied;
-use std::ops::Index;
+use std::ops::{Index, RangeBounds};
 use std::simd::prelude::*;
-use std::slice::SliceIndex;
-use std::{array, fmt, slice};
+use std::{fmt, slice};
 
 use crate::grid::{Grid, GridView};
+use crate::parse::{self, ParseInt};
 
 pub(crate) const BLOCK: usize = 64;
 pub(crate) type Mask = u64;
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy)]
 pub struct Input<'a> {
-    bytes: &'a [u8],
+    // Logical bytes followed by exactly BLOCK readable bytes, possibly from later lines.
+    padded: &'a [u8],
 }
 
 impl<'a> Input<'a> {
     #[inline]
-    pub(crate) fn new(bytes: &'a [u8]) -> Self {
-        Input { bytes }
+    pub(crate) fn new(padded: &'a [u8]) -> Self {
+        assert!(padded.len() >= BLOCK);
+        Input { padded }
     }
 
     #[inline]
     pub fn sample(text: &str) -> Input<'static> {
         let buffer = [text.as_bytes(), &[0; BLOCK]].concat().leak();
-        Input::new(&buffer[..text.len()])
+        Input::new(buffer)
     }
 
     #[inline]
     pub fn len(self) -> usize {
-        self.bytes.len()
+        self.padded.len() - BLOCK
     }
 
     #[inline]
     pub fn is_empty(self) -> bool {
-        self.bytes.is_empty()
+        self.padded.len() == BLOCK
     }
 
     #[inline]
     pub fn as_bytes(self) -> &'a [u8] {
-        self.bytes
+        // SAFETY: new checks the minimum length and all subviews retain BLOCK bytes.
+        unsafe { self.padded.get_unchecked(..self.len()) }
     }
 
     #[inline]
-    pub fn as_str(self) -> &'a str {
-        // SAFETY: AoC inputs are always ASCII.
-        unsafe { str::from_utf8_unchecked(self.bytes) }
+    pub(crate) fn padded_prefix<const N: usize>(self) -> [u8; N] {
+        const { assert!(N <= BLOCK) };
+        self.padded[..N].try_into().unwrap()
+    }
+
+    #[inline(always)]
+    pub fn parse<T: ParseInt>(self) -> T {
+        T::parse_int(self)
     }
 
     #[inline]
     pub fn bytes(self) -> Copied<slice::Iter<'a, u8>> {
-        self.bytes.iter().copied()
+        self.as_bytes().iter().copied()
     }
 
     #[inline(always)]
     pub fn blocks<const N: usize>(self) -> impl Iterator<Item = Simd<u8, N>> + 'a {
-        const { assert!(N <= BLOCK) };
-        self.bytes.chunks(N).map(|chunk| {
-            let start = chunk.as_ptr().cast::<[u8; N]>();
-            // SAFETY: Input includes at least BLOCK space after it.
-            Simd::from_array(unsafe { start.read_unaligned() })
+        const { assert!(N > 0 && N <= BLOCK) };
+        // Round up to the next full chunk without yielding an extra chunk for exact multiples.
+        let (chunks, _) = self.padded[..self.len() + N - 1].as_chunks::<N>();
+        chunks.iter().copied().map(Simd::from_array)
+    }
+
+    #[inline]
+    pub fn starts_with(self, prefix: impl AsRef<[u8]>) -> bool {
+        self.as_bytes().starts_with(prefix.as_ref())
+    }
+
+    #[inline]
+    pub fn strip_prefix(self, prefix: impl AsRef<[u8]>) -> Option<Self> {
+        let prefix = prefix.as_ref();
+        self.as_bytes().strip_prefix(prefix)?;
+        Some(Input {
+            padded: &self.padded[prefix.len()..],
         })
     }
 
     #[inline]
-    pub fn starts_with(self, prefix: &[u8]) -> bool {
-        self.bytes.starts_with(prefix)
+    pub fn strip_suffix(self, suffix: impl AsRef<[u8]>) -> Option<Self> {
+        let bytes = self.as_bytes().strip_suffix(suffix.as_ref())?;
+        Some(self.slice(..bytes.len()))
     }
 
     #[inline]
-    pub fn strip_prefix(self, prefix: &[u8]) -> Option<Self> {
-        let bytes = self.bytes.strip_prefix(prefix)?;
-        Some(Input { bytes })
+    pub fn split_once(self, delimiter: impl Delimiter) -> Option<(Self, Self)> {
+        let bytes = delimiter.as_bytes();
+        let at = self.find(bytes)?;
+        Some((self.slice(..at), self.slice(at + bytes.len()..)))
     }
 
     #[inline]
-    pub fn split_once(self, delimiter: &[u8]) -> Option<(Self, Self)> {
-        let at = self.find(delimiter)?;
-        Some((self.slice(..at), self.slice(at + delimiter.len()..)))
-    }
-
-    #[inline]
-    pub fn slice(self, range: impl SliceIndex<[u8], Output = [u8]>) -> Self {
-        let bytes = &self.bytes[range];
-        Input { bytes }
+    pub fn slice(self, range: impl RangeBounds<usize>) -> Self {
+        let range = slice::range(range, ..self.len());
+        Input {
+            // SAFETY: slice::range checks both bounds against the logical length.
+            padded: unsafe { self.padded.get_unchecked(range.start..range.end + BLOCK) },
+        }
     }
 
     #[inline]
     pub fn as_grid(self) -> GridView<'a> {
-        GridView::from_bytes(self.bytes)
+        GridView::from_bytes(self.as_bytes())
     }
 
     #[inline]
@@ -108,7 +127,7 @@ impl<'a> Input<'a> {
 
     #[inline]
     pub fn fixed_width_lines(self) -> FixedWidthLines<'a> {
-        let width = self.find(b"\n").unwrap_or(self.len());
+        let width = self.find_byte(b'\n').unwrap_or(self.len());
         assert!(
             (self.len() + 1) % (width + 1) <= 1,
             "Lines are not all that width"
@@ -126,7 +145,7 @@ impl<'a> Input<'a> {
     }
 
     #[inline]
-    pub fn split(self, delimiter: &'a [u8]) -> Split<'a> {
+    pub fn split<D: Delimiter>(self, delimiter: D) -> Split<'a, D> {
         Split {
             rest: Some(self),
             delimiter,
@@ -134,40 +153,54 @@ impl<'a> Input<'a> {
     }
 
     #[inline]
-    pub fn split_sections<const N: usize>(self) -> [Self; N] {
-        let mut rest = self;
-        array::from_fn(|index| {
-            if index + 1 == N {
-                return rest.trim_line_break();
-            }
-            let (section, after) = rest.split_once(b"\n\n").expect("Too few sections");
-            rest = after;
-            section
-        })
-    }
-
-    #[inline]
     fn trim_line_break(self) -> Self {
-        let bytes = self.bytes.strip_suffix(b"\n").unwrap_or(self.bytes);
-        Input { bytes }
+        match self.as_bytes().last() {
+            Some(b'\n') => Input {
+                padded: &self.padded[..self.padded.len() - 1],
+            },
+            _ => self,
+        }
     }
 
     #[inline(always)]
     fn block(self, at: usize) -> u8x64 {
-        let start = self.bytes[at..].as_ptr().cast::<[u8; BLOCK]>();
-        // SAFETY: Every input has room for a block after it.
-        u8x64::from_array(unsafe { start.read_unaligned() })
+        assert!(at <= self.len());
+        // SAFETY: even at the logical end there are BLOCK readable bytes.
+        let chunk = unsafe { self.padded.get_unchecked(at..at + BLOCK) };
+        u8x64::from_slice(chunk)
     }
 
     #[inline(never)]
     fn line_ends_in_tail(self, at: usize) -> Mask {
         let remaining = self.len() - at;
-        let end = Mask::from(self.bytes.last() != Some(&b'\n')) << remaining;
+        let end = Mask::from(self.as_bytes().last() != Some(&b'\n')) << remaining;
         (self.block(at).match_mask(b'\n') & !(Mask::MAX << remaining)) | end
     }
 
     #[inline]
     fn find(self, delimiter: &[u8]) -> Option<usize> {
+        match delimiter {
+            [] => panic!("empty delimiter"),
+            [byte] => self.find_byte(*byte),
+            _ => self.find_bytes(delimiter),
+        }
+    }
+
+    #[inline]
+    fn find_byte(self, byte: u8) -> Option<usize> {
+        let word = u64::from_le_bytes(self.padded_prefix());
+        let x = word ^ u64::from_le_bytes([byte; 8]);
+        let hits = x.wrapping_sub(0x0101_0101_0101_0101) & !x & 0x8080_8080_8080_8080;
+        let at = (hits.trailing_zeros() / 8) as usize;
+        if at == 8 && self.len() > 8 {
+            std::hint::cold_path();
+            return self.slice(8..).find_bytes(&[byte]).map(|i| i + 8);
+        }
+        (at < self.len()).then_some(at)
+    }
+
+    #[inline]
+    fn find_bytes(self, delimiter: &[u8]) -> Option<usize> {
         let back = delimiter.len().min(2) - 1;
         let (first, second) = (delimiter[0], delimiter[back]);
         let alone = if delimiter.len() == 1 { Mask::MAX } else { 0 };
@@ -183,7 +216,7 @@ impl<'a> Input<'a> {
                 if at + delimiter.len() > self.len() {
                     return None;
                 }
-                if delimiter.len() <= 2 || self.bytes[at..].starts_with(delimiter) {
+                if delimiter.len() <= 2 || self.as_bytes()[at..].starts_with(delimiter) {
                     return Some(at);
                 }
                 found &= found - 1;
@@ -194,25 +227,41 @@ impl<'a> Input<'a> {
     }
 }
 
+impl PartialEq for Input<'_> {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.as_bytes() == other.as_bytes()
+    }
+}
+
+impl Eq for Input<'_> {}
+
+impl std::hash::Hash for Input<'_> {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.as_bytes().hash(state)
+    }
+}
+
 impl Index<usize> for Input<'_> {
     type Output = u8;
 
     #[inline]
     fn index(&self, at: usize) -> &u8 {
-        &self.bytes[at]
+        &self.as_bytes()[at]
     }
 }
 
 impl fmt::Debug for Input<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(&String::from_utf8_lossy(self.bytes), formatter)
+        fmt::Debug::fmt(&String::from_utf8_lossy(self.as_bytes()), formatter)
     }
 }
 
 impl<T: AsRef<[u8]> + ?Sized> PartialEq<&T> for Input<'_> {
     #[inline]
     fn eq(&self, other: &&T) -> bool {
-        self.bytes == other.as_ref()
+        self.as_bytes() == other.as_ref()
     }
 }
 
@@ -236,9 +285,9 @@ impl<'a> Iterator for Lines<'a> {
                 let end = self.block + self.found.trailing_zeros() as usize;
                 self.found &= self.found - 1;
                 // SAFETY: Line ends are found in order and none is past the end of the input.
-                let bytes = unsafe { input.bytes.get_unchecked(self.start..end) };
+                let padded = unsafe { input.padded.get_unchecked(self.start..end + BLOCK) };
                 self.start = end + 1;
-                return Some(Input { bytes });
+                return Some(Input { padded });
             }
             if self.rest + BLOCK > input.len() {
                 if self.start >= input.len() {
@@ -262,15 +311,23 @@ pub struct FixedWidthLines<'a> {
 }
 
 impl<'a> FixedWidthLines<'a> {
-    #[inline]
-    pub fn width(&self) -> usize {
-        self.width
+    #[inline(always)]
+    pub fn map_parse<T: ParseInt + TryFrom<u32> + 'a>(self) -> impl Iterator<Item = T> + 'a {
+        let (blocks, lines) = if self.width == 3 && T::SIMD_3_DIGITS {
+            self.split_chunks::<16>()
+        } else {
+            (&[][..], self)
+        };
+        blocks
+            .iter()
+            .flat_map(parse::parse_3_digit_block::<T>)
+            .chain(lines.map(Input::parse))
     }
 
     #[inline]
-    pub fn split_chunks<const N: usize>(self) -> (&'a [[u8; N]], Self) {
-        let remaining = self.input.slice(self.start..);
-        let (chunks, leftover) = remaining.bytes.as_chunks::<N>();
+    fn split_chunks<const N: usize>(self) -> (&'a [[u8; N]], Self) {
+        let remaining = self.input.slice(self.start.min(self.input.len())..);
+        let (chunks, leftover) = remaining.as_bytes().as_chunks::<N>();
         let lines = FixedWidthLines {
             input: remaining.slice(remaining.len() - leftover.len()..),
             width: self.width,
@@ -286,24 +343,54 @@ impl<'a> Iterator for FixedWidthLines<'a> {
     #[inline(always)]
     fn next(&mut self) -> Option<Input<'a>> {
         let end = self.start + self.width;
-        if end > self.input.len() {
+        if self.start >= self.input.len() || end > self.input.len() {
             return None;
         }
         let line = self.input.slice(self.start..end);
-        debug_assert!(!line.bytes.contains(&b'\n'));
-        debug_assert!(self.input.bytes.get(end).is_none_or(|&byte| byte == b'\n'));
+        debug_assert!(!line.as_bytes().contains(&b'\n'));
+        debug_assert!(
+            self.input
+                .as_bytes()
+                .get(end)
+                .is_none_or(|&byte| byte == b'\n')
+        );
         self.start = end + 1;
         Some(line)
     }
 }
 
-#[derive(Clone)]
-pub struct Split<'a> {
-    rest: Option<Input<'a>>,
-    delimiter: &'a [u8],
+pub trait Delimiter: Copy {
+    fn as_bytes(&self) -> &[u8];
 }
 
-impl<'a> Iterator for Split<'a> {
+impl Delimiter for u8 {
+    #[inline]
+    fn as_bytes(&self) -> &[u8] {
+        slice::from_ref(self)
+    }
+}
+
+impl<T: AsRef<[u8]> + ?Sized> Delimiter for &T {
+    #[inline]
+    fn as_bytes(&self) -> &[u8] {
+        (*self).as_ref()
+    }
+}
+
+#[derive(Clone)]
+pub struct Split<'a, D = &'a [u8]> {
+    rest: Option<Input<'a>>,
+    delimiter: D,
+}
+
+impl<D: Delimiter> Split<'_, D> {
+    #[inline(always)]
+    pub fn map_parse<T: ParseInt>(self) -> impl Iterator<Item = T> {
+        self.map(Input::parse::<T>)
+    }
+}
+
+impl<'a, D: Delimiter> Iterator for Split<'a, D> {
     type Item = Input<'a>;
 
     #[inline]

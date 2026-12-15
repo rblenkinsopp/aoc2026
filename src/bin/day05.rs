@@ -10,19 +10,19 @@ enum Button {
 }
 
 impl Button {
-    fn parse(label: &str) -> Self {
-        let number = |text: &str| text.parse::<u32>().unwrap();
-        if let Some(factor) = label.strip_prefix('*') {
-            Button::Multiply(number(factor))
-        } else if let Some(divisor) = label.strip_prefix('/') {
-            Button::Divide(number(divisor))
+    fn parse(button: Input) -> Self {
+        let label = button.strip_prefix("[").unwrap().strip_suffix("]").unwrap();
+        if let Some(factor) = label.strip_prefix("*") {
+            Button::Multiply(factor.parse())
+        } else if let Some(divisor) = label.strip_prefix("/") {
+            Button::Divide(divisor.parse())
         } else if let Some((from, to)) = label.split_once("->") {
-            Button::Replace(number(from), number(to))
+            Button::Replace(from.parse(), to.parse())
         } else {
-            match label {
-                "oct" => Button::Octal,
-                "bksp" => Button::Backspace,
-                digits => Button::Append(number(digits), 10u32.pow(digits.len() as u32)),
+            match label.as_bytes() {
+                b"oct" => Button::Octal,
+                b"bksp" => Button::Backspace,
+                _ => Button::Append(label.parse(), 10u32.pow(label.len() as u32)),
             }
         }
     }
@@ -59,11 +59,7 @@ const DISPLAY_LIMIT: usize = 10_000;
 
 #[aoc::main]
 fn solve(input: Input) -> (usize, usize) {
-    let buttons = input
-        .as_str()
-        .split_ascii_whitespace()
-        .map(|label| Button::parse(label.trim_matches(['[', ']'])))
-        .collect_vec();
+    let buttons = input.split(b' ').map(Button::parse).collect_vec();
 
     // Part 1 naively.
     let mut reachable = vec![0];
@@ -105,7 +101,9 @@ mod tests {
 
     #[test]
     fn buttons() {
-        let press = |label: &str, value: u32| Button::parse(label).press(value);
+        let press = |label: &str, value: u32| {
+            Button::parse(Input::sample(&format!("[{label}]"))).press(value)
+        };
         assert_eq!(press("3", 0), 3);
         assert_eq!(press("3", 3), 33);
         assert_eq!(press("*11", 0), 0);

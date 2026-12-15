@@ -28,17 +28,21 @@ struct Instruction {
 }
 
 impl Instruction {
-    fn parse(line: &str) -> Self {
+    fn parse(line: Input) -> Self {
         // All lines start the same way.
         let line = line.strip_prefix("acc = ").unwrap();
         let (operation, condition) = match line.split_once(" if acc ") {
             Some((operation, condition)) => (operation, Some(condition)),
             None => (line, None),
         };
-        let condition = condition.map(|condition| match condition.split_once(' ').unwrap() {
-            ("<", value) => (LessThan, value.parse().unwrap()),
-            (">", value) => (GreaterThan, value.parse().unwrap()),
-            _ => unreachable!(),
+        let condition = condition.map(|condition| {
+            let (comparison, value) = condition.split_once(b' ').unwrap();
+            let comparison = match comparison.as_bytes() {
+                b"<" => LessThan,
+                b">" => GreaterThan,
+                _ => unreachable!(),
+            };
+            (comparison, value.parse())
         });
 
         // Form is either "acc + X" or "X - acc" so we can simplify here.
@@ -46,10 +50,9 @@ impl Instruction {
             Some(value) => (Add, value),
             None => (Subtract, operation.strip_suffix(" - acc").unwrap()),
         };
-        let value = value.parse().unwrap();
         Self {
             operator,
-            value,
+            value: value.parse(),
             condition,
         }
     }
@@ -127,12 +130,7 @@ impl Program {
 
 #[aoc::main]
 fn solve(input: Input) -> (i64, i64) {
-    let program = Program(
-        input
-            .lines()
-            .map(|line| Instruction::parse(line.as_str()))
-            .collect(),
-    );
+    let program = Program(input.lines().map(Instruction::parse).collect());
 
     let part1 = program.run(ITEM_ID);
     let part2 = program.inputs_giving(ITEM_ID);
