@@ -6,8 +6,8 @@ const MAX_ID: usize = 999;
 
 #[aoc::main]
 fn solve(input: Input) -> (usize, usize) {
-    // Use a pre-allocated static array to avoid heap allocations.
-    let mut counts = static_array![0u16; MAX_ID + 1];
+    // Use a stack array to avoid heap allocations.
+    let mut counts = [0u16; MAX_ID + 1];
     input
         .fixed_width_lines()
         .map_parse::<usize>()

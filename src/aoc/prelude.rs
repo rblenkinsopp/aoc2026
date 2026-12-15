@@ -1,7 +1,5 @@
 pub use crate::grid::{Direction, Directions, Grid, GridView, Point};
 pub use crate::input::Input;
-pub use crate::memory::StaticArray;
-pub use crate::static_array;
 pub use itertools::*;
 use rustc_hash::FxBuildHasher;
 pub use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};

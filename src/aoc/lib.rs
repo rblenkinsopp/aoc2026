@@ -8,10 +8,10 @@ mod parse;
 pub mod prelude;
 mod runtime;
 
-pub use aoc_macros::{main, static_array};
+pub use aoc_macros::main;
 pub use grid::{Direction, Directions, Grid, GridView, Point, Shape};
 pub use input::{Delimiter, FixedWidthLines, Input, Lines, Split};
-pub use memory::{BumpAllocator, StaticArray};
+pub use memory::BumpAllocator;
 pub use parse::ParseInt;
 
 #[doc(hidden)]
