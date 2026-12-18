@@ -3,226 +3,183 @@ use aoc::prelude::*;
 const CRYSTAL: u8 = b'#';
 const ROBOT: u8 = b'@';
 const SHELTER: u8 = b'S';
+const MAX_ROBOTS: usize = 12;
 
-const UNREACHABLE: u32 = u32::MAX;
+type State = [u16; MAX_ROBOTS];
 
-struct Region {
-    tiles: Grid,
+struct Maze {
+    start: u16,
+    moves: Vec<Directions<u16>>,
+    distance: Vec<u16>,
+    towards_shelter: Vec<(usize, Direction)>,
 }
 
-impl Region {
-    fn parse(region: Input) -> Self {
-        Self {
-            tiles: region.to_grid(CRYSTAL),
-        }
-    }
+impl Maze {
+    fn new(grid: &Grid, shelter: usize) -> Self {
+        let mut index = grid.shape().filled(u16::MAX);
+        index[shelter] = 0;
+        let mut tiles = vec![shelter];
+        let mut distance = vec![0];
+        let mut towards_shelter = vec![(0, Direction::Up)];
+        let mut moves = vec![];
+        let mut start = None;
 
-    fn robots(&self) -> impl Iterator<Item = usize> {
-        self.tiles.positions(ROBOT)
-    }
-
-    fn instructions_from(&self, start: usize) -> Grid<u32> {
-        let mut instructions = self.tiles.shape().filled(UNREACHABLE);
-        instructions[start] = 0;
-        let mut queue = VecDeque::from([start]);
-        while let Some(tile) = queue.pop_front() {
-            let distance = instructions[tile] + 1;
-            for next in self.tiles.neighbours(tile) {
-                if self.tiles[next] != CRYSTAL && instructions[next] == UNREACHABLE {
-                    instructions[next] = distance;
-                    queue.push_back(next);
-                }
+        let mut cursor = 0;
+        while let Some(&tile) = tiles.get(cursor) {
+            let local = cursor as u16;
+            if grid[tile] == ROBOT {
+                assert!(start.is_none());
+                start = Some(local);
             }
-        }
-        instructions
-    }
 
-    fn fewest_instructions(&self) -> u64 {
-        let shelters = self.tiles.positions(SHELTER).collect_vec();
-        let instructions_to_shelters = self
-            .robots()
-            .map(|robot| {
-                let instructions = self.instructions_from(robot);
-                shelters
-                    .iter()
-                    .map(|&shelter| instructions[shelter])
-                    .collect_vec()
-            })
-            .collect_vec();
-
-        let mut fewest = vec![UNREACHABLE; 1 << shelters.len()];
-        fewest[0] = 0;
-        for taken in 0..fewest.len() {
-            let robot = taken.count_ones() as usize;
-            let Some(to_shelters) = instructions_to_shelters.get(robot) else {
-                continue;
-            };
-            for (shelter, &instructions) in to_shelters.iter().enumerate() {
-                if taken & 1 << shelter == 0 && instructions != UNREACHABLE {
-                    let next = taken | 1 << shelter;
-                    fewest[next] = fewest[next].min(fewest[taken].saturating_add(instructions));
-                }
-            }
-        }
-        *fewest.last().unwrap() as u64
-    }
-
-    fn fewest_broadcasts(&self) -> u64 {
-        u64::from(Robots::new(self).a_star())
-    }
-}
-
-struct Robots {
-    robots: Vec<Robot>,
-    pairs: Vec<Pair>,
-}
-
-impl Robots {
-    fn new(region: &Region) -> Self {
-        let robots = region
-            .robots()
-            .map(|robot| Robot::new(region, robot))
-            .collect_vec();
-
-        // Solving everything takes too long so pair them up and use the worst pair as a bound.
-        // Friends! (Loners play with themselves).
-        let pairs = (0..robots.len())
-            .array_combinations()
-            .chain((robots.len() == 1).then_some([0, 0]))
-            .map(|[first, second]| Pair {
-                first,
-                second,
-                broadcasts: robots[first].broadcasts_to_shelters(&robots[second]),
-            })
-            .collect();
-        Self { robots, pairs }
-    }
-
-    // Bloody A*...again...
-    fn a_star(&self) -> u32 {
-        let start = self.start();
-        let mut fewest = HashMap::from_iter([(start.clone(), 0)]);
-        let mut queue = BinaryHeap::from([Reverse((self.lower_bound(&start), 0, start))]);
-        while let Some(Reverse((_, broadcasts, tiles))) = queue.pop() {
-            if self.sheltered(&tiles) {
-                return broadcasts;
-            }
-            if broadcasts > fewest[&tiles] {
-                continue;
-            }
-            let broadcasts = broadcasts + 1;
+            // BONK: Don't move if the robot hits a crystal.
+            let mut destinations = [local; 4];
             for direction in Direction::ALL {
-                let next = self.broadcast(&tiles, direction);
-                let remaining = self.lower_bound(&next);
-                if remaining != UNREACHABLE
-                    && fewest.get(&next).is_none_or(|&best| broadcasts < best)
-                {
-                    fewest.insert(next.clone(), broadcasts);
-                    queue.push(Reverse((broadcasts + remaining, broadcasts, next)));
+                let next = grid.neighbour(tile, direction);
+                if grid[next] == CRYSTAL {
+                    continue;
                 }
+                if index[next] == u16::MAX {
+                    index[next] = u16::try_from(tiles.len()).unwrap();
+                    tiles.push(next);
+                    distance.push(distance[cursor] + 1);
+                    towards_shelter.push((cursor, direction.opposite()));
+                } else {
+                    assert_eq!(towards_shelter[cursor].0, index[next] as usize);
+                }
+                destinations[direction] = index[next];
             }
+            moves.push(destinations);
+            cursor += 1;
         }
-        unreachable!()
+
+        Self {
+            start: start.unwrap(),
+            moves,
+            distance,
+            towards_shelter,
+        }
     }
 
-    fn start(&self) -> Vec<usize> {
-        self.robots.iter().map(|robot| robot.start).collect()
-    }
-
-    fn sheltered(&self, tiles: &[usize]) -> bool {
-        tiles
-            .iter()
-            .zip(&self.robots)
-            .all(|(&tile, robot)| tile == robot.shelter)
-    }
-
-    fn broadcast(&self, tiles: &[usize], direction: Direction) -> Vec<usize> {
-        tiles
-            .iter()
-            .zip(&self.robots)
-            .map(|(&tile, robot)| robot.moves[tile][direction])
-            .collect()
-    }
-
-    fn lower_bound(&self, tiles: &[usize]) -> u32 {
-        let broadcasts = |pair: &Pair| pair.broadcasts[tiles[pair.first]][tiles[pair.second]];
-        self.pairs.iter().map(broadcasts).max().unwrap()
+    fn broadcast_bounds(&self, other: &Self) -> Vec<Vec<u16>> {
+        let mut rows = Vec::with_capacity(self.moves.len());
+        rows.push(other.distance.clone());
+        for (i, &(parent, direction)) in self.towards_shelter.iter().enumerate().skip(1) {
+            let parent_row = &rows[parent];
+            let mut row = vec![0; other.moves.len()];
+            row[0] = self.distance[i];
+            for (j, &(other_parent, other_direction)) in
+                other.towards_shelter.iter().enumerate().skip(1)
+            {
+                // A shortest common supersequence shares a step when both routes agree.
+                row[j] = 1 + if direction == other_direction {
+                    parent_row[other_parent]
+                } else {
+                    parent_row[j].min(row[other_parent])
+                };
+            }
+            rows.push(row);
+        }
+        rows
     }
 }
 
 struct Pair {
     first: usize,
     second: usize,
-    broadcasts: Vec<Vec<u32>>,
+    bounds: Vec<Vec<u16>>,
 }
 
-struct Robot {
-    start: usize,
-    shelter: usize,
-    moves: Vec<Directions<usize>>,
-    previous: Vec<Directions<Vec<usize>>>,
+impl Pair {
+    fn lower_bound(&self, tiles: &State) -> u16 {
+        self.bounds[tiles[self.first] as usize][tiles[self.second] as usize]
+    }
 }
 
-impl Robot {
-    fn new(region: &Region, robot: usize) -> Self {
-        let tiles = &region.tiles;
-        let instructions = region.instructions_from(robot);
-        let reachable = tiles
-            .all_positions()
-            .filter(|&tile| instructions[tile] != UNREACHABLE)
-            .collect_vec();
-        let mut index = tiles.shape().filled(0);
-        for (local, &tile) in reachable.iter().enumerate() {
-            index[tile] = local;
-        }
+struct Region {
+    mazes: Vec<Maze>,
+}
 
-        let moves = reachable
-            .iter()
-            .map(|&tile| {
-                Direction::ALL.map(|direction| {
-                    let next = tiles.neighbour(tile, direction);
-                    // BONK: Don't move if the robot hits a crystal.
-                    index[if tiles[next] == CRYSTAL { tile } else { next }]
-                })
-            })
-            .collect_vec();
-        let mut previous = vec![[const { Vec::new() }; 4]; reachable.len()];
-        for (tile, nexts) in moves.iter().enumerate() {
-            for direction in Direction::ALL {
-                previous[nexts[direction]][direction].push(tile);
-            }
-        }
-        let shelter = reachable
-            .iter()
-            .find(|&&tile| tiles[tile] == SHELTER)
-            .unwrap();
-        Self {
-            start: index[robot],
-            shelter: index[*shelter],
-            moves,
-            previous,
-        }
+impl Region {
+    fn parse(input: Input) -> Self {
+        let grid = input.to_grid(CRYSTAL);
+        let mazes = grid
+            .positions(SHELTER)
+            .map(|shelter| Maze::new(&grid, shelter))
+            .collect();
+        Self { mazes }
     }
 
-    // Go backwards from robots that are already in shelters.
-    fn broadcasts_to_shelters(&self, other: &Robot) -> Vec<Vec<u32>> {
-        let mut broadcasts = vec![vec![UNREACHABLE; other.moves.len()]; self.moves.len()];
-        broadcasts[self.shelter][other.shelter] = 0;
-        let mut queue = VecDeque::from([(self.shelter, other.shelter)]);
-        while let Some((tile, other_tile)) = queue.pop_front() {
-            let before = broadcasts[tile][other_tile] + 1;
-            for direction in Direction::ALL {
-                let previous = self.previous[tile][direction].iter().copied();
-                let other_previous = other.previous[other_tile][direction].iter().copied();
-                for (from, other_from) in previous.cartesian_product(other_previous) {
-                    if broadcasts[from][other_from] == UNREACHABLE {
-                        broadcasts[from][other_from] = before;
-                        queue.push_back((from, other_from));
+    fn fewest_instructions(&self) -> u64 {
+        self.mazes
+            .iter()
+            .map(|maze| u64::from(maze.distance[maze.start as usize]))
+            .sum()
+    }
+
+    fn fewest_broadcasts(&self) -> u64 {
+        if self.mazes.len() == 1 {
+            return self.fewest_instructions();
+        }
+
+        // Solving everything takes too long so pair them up and use the worst pair as a bound.
+        let pairs = (0..self.mazes.len())
+            .array_combinations()
+            .map(|[first, second]| Pair {
+                first,
+                second,
+                bounds: self.mazes[first].broadcast_bounds(&self.mazes[second]),
+            })
+            .collect_vec();
+        self.a_star(&pairs)
+    }
+
+    // Bloody A*...again... this time actually efficient.
+    fn a_star(&self, pairs: &[Pair]) -> u64 {
+        let lower_bound = |tiles: &State| {
+            pairs
+                .iter()
+                .map(|pair| pair.lower_bound(tiles))
+                .max()
+                .unwrap() as u32
+        };
+
+        let mut start = [0; MAX_ROBOTS];
+        for (i, maze) in self.mazes.iter().enumerate() {
+            start[i] = maze.start;
+        }
+        let mut best = HashMap::with_capacity(4096);
+        best.insert(start, 0);
+        let mut score = lower_bound(&start);
+        // One broadcast changes the bound by at most one, so the score rises by 0, 1 or 2.
+        let mut queue = [vec![(0, start)], vec![], vec![]];
+
+        while queue.iter().any(|q| !q.is_empty()) {
+            while let Some((broadcasts, tiles)) = queue[0].pop() {
+                if tiles == [0; MAX_ROBOTS] {
+                    return u64::from(broadcasts);
+                }
+                if broadcasts > best[&tiles] {
+                    continue;
+                }
+                let broadcasts = broadcasts + 1;
+                for direction in Direction::ALL {
+                    let mut next = tiles;
+                    for (tile, maze) in next.iter_mut().zip(&self.mazes) {
+                        *tile = maze.moves[*tile as usize][direction];
+                    }
+                    let fewest = best.entry(next).or_insert(u32::MAX);
+                    if broadcasts < *fewest {
+                        *fewest = broadcasts;
+                        let cost = broadcasts + lower_bound(&next);
+                        queue[(cost - score) as usize].push((broadcasts, next));
                     }
                 }
             }
+            score += 1;
+            queue.rotate_left(1);
         }
-        broadcasts
+        unreachable!()
     }
 }
 
